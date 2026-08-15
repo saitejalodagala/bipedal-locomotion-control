@@ -1,0 +1,18 @@
+# MATLAB & Simulink
+*.asv
+*.slxc
+slprj/
+*.autosave
+*.tmp
+*.log
+*.mat
+*.mex*
+
+# Python & System
+__pycache__/
+*.py[cod]
+*$py.class
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

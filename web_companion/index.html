@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bipedal Motion & Locomotion Control Simulator (MATLAB Companion)</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none">
+            <circle cx="12" cy="4" r="2.5"></circle>
+            <path d="M12 7v6m0 0l-3 7m3-7l4 7M9 10l6-2"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>Bipedal Locomotion Control Simulator</h1>
+          <p class="subtitle">Hybrid Zero Dynamics &bull; 3D LIPM &bull; ZMP Preview Control &bull; Poincaré Stability</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="badge badge-matlab">MATLAB Companion</span>
+        <span class="badge badge-status" id="simStatusBadge">Simulation Running (60 FPS)</span>
+      </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="app-layout">
+      <!-- Left Sidebar: Controls & Parameter Tuning -->
+      <aside class="control-sidebar">
+        <div class="card">
+          <h2 class="card-title">Locomotion Model</h2>
+          <div class="segmented-control">
+            <button class="seg-btn active" id="btnMode2D" onclick="setMode('2D')">2D Planar 5-Link</button>
+            <button class="seg-btn" id="btnMode3D" onclick="setMode('3D')">3D LIPM & ZMP</button>
+          </div>
+
+          <div class="control-group">
+            <label for="ctrlTypeSelect">Controller Architecture</label>
+            <select id="ctrlTypeSelect" onchange="updateControllerType()">
+              <option value="HZD">HZD Feedback Linearization (Bézier)</option>
+              <option value="ComputedTorque">Computed Torque Control (PD + Dyn)</option>
+              <option value="ZMPPreview">Discrete ZMP Preview (Kajita)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Gait & Control Parameters</h2>
+          
+          <div class="slider-control">
+            <div class="slider-header">
+              <span>Step Length</span>
+              <span class="slider-val" id="valStepLen">0.22 m</span>
+            </div>
+            <input type="range" id="sldStepLen" min="0.10" max="0.38" step="0.01" value="0.22" oninput="onParamChange()">
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-header">
+              <span>Step Period</span>
+              <span class="slider-val" id="valStepPeriod">0.80 s</span>
+            </div>
+            <input type="range" id="sldStepPeriod" min="0.40" max="1.20" step="0.05" value="0.80" oninput="onParamChange()">
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-header">
+              <span>Proportional Gain Kp</span>
+              <span class="slider-val" id="valKp">400</span>
+            </div>
+            <input type="range" id="sldKp" min="100" max="1000" step="25" value="400" oninput="onParamChange()">
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-header">
+              <span>Derivative Gain Kd</span>
+              <span class="slider-val" id="valKd">40</span>
+            </div>
+            <input type="range" id="sldKd" min="5" max="120" step="5" value="40" oninput="onParamChange()">
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-header">
+              <span>Push Disturbance</span>
+              <span class="slider-val" id="valPush">60 N</span>
+            </div>
+            <input type="range" id="sldPush" min="20" max="150" step="10" value="60" oninput="onParamChange()">
+          </div>
+        </div>
+
+        <div class="card action-card">
+          <h2 class="card-title">Interactive Actions</h2>
+          <div class="btn-grid">
+            <button class="btn btn-primary" id="btnPlayPause" onclick="togglePlayPause()">
+              <span id="playIcon">&#10074;&#10074;</span> Pause
+            </button>
+            <button class="btn btn-secondary" onclick="resetSimulation()">
+              &#8634; Reset
+            </button>
+          </div>
+          <button class="btn btn-danger btn-block" onclick="injectPush()">
+            &#9889; Inject Disturbance Push
+          </button>
+          <button class="btn btn-accent btn-block" onclick="runPoincareStability()">
+            &#128300; Evaluate Poincaré Orbital Stability
+          </button>
+        </div>
+
+        <!-- Telemetry Card -->
+        <div class="card telemetry-card">
+          <h2 class="card-title">Real-Time Telemetry</h2>
+          <div class="telemetry-grid">
+            <div class="telemetry-item">
+              <span class="telemetry-label">Gait Speed</span>
+              <span class="telemetry-value" id="telSpeed">0.28 m/s</span>
+            </div>
+            <div class="telemetry-item">
+              <span class="telemetry-label">Step Count</span>
+              <span class="telemetry-value" id="telStep">1</span>
+            </div>
+            <div class="telemetry-item">
+              <span class="telemetry-label">ZMP RMSE</span>
+              <span class="telemetry-value" id="telZmpErr">3.2 mm</span>
+            </div>
+            <div class="telemetry-item">
+              <span class="telemetry-label">Limit Cycle</span>
+              <span class="telemetry-value status-stable" id="telStability">STABLE &bull; &lambda;=0.68</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Area: Visualizer & Diagnostics -->
+      <section class="visualizer-section">
+        <!-- Main Simulation Canvas -->
+        <div class="canvas-container">
+          <div class="canvas-toolbar">
+            <span class="canvas-title" id="canvasTitle">2D Planar 5-Link Biped Kinematics & Contact Model</span>
+            <div class="legend">
+              <span class="legend-item"><span class="legend-dot dot-stance"></span> Stance Leg</span>
+              <span class="legend-item"><span class="legend-dot dot-swing"></span> Swing Leg</span>
+              <span class="legend-item"><span class="legend-dot dot-torso"></span> Torso</span>
+              <span class="legend-item"><span class="legend-dot dot-com"></span> CoM Trail</span>
+              <span class="legend-item"><span class="legend-dot dot-zmp"></span> ZMP / CP</span>
+            </div>
+          </div>
+          <canvas id="simCanvas" width="900" height="420"></canvas>
+        </div>
+
+        <!-- Secondary Diagnostics (Charts & Phase Portrait) -->
+        <div class="diagnostics-grid">
+          <!-- Phase Portrait Canvas -->
+          <div class="diagnostic-card">
+            <div class="diag-header">
+              <h3>Phase Portrait Orbit (&theta; vs d&theta;/dt)</h3>
+              <span class="diag-badge">Limit Cycle</span>
+            </div>
+            <canvas id="phaseCanvas" width="430" height="200"></canvas>
+          </div>
+
+          <!-- Trajectory Tracking Canvas -->
+          <div class="diagnostic-card">
+            <div class="diag-header">
+              <h3>ZMP & Center of Mass Trajectory</h3>
+              <span class="diag-badge">Tracking Error</span>
+            </div>
+            <canvas id="trackingCanvas" width="430" height="200"></canvas>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
